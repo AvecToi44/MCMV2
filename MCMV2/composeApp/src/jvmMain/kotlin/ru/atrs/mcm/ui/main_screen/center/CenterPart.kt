@@ -78,6 +78,7 @@ import ru.atrs.mcm.utils.logGarbage
 import ru.atrs.mcm.utils.operatorPauseDialogRequests
 import ru.atrs.mcm.utils.pressures
 import ru.atrs.mcm.utils.scenario
+import ru.atrs.mcm.utils.stepIndexChanges
 import ru.atrs.mcm.utils.test_time
 import ru.atrs.mcm.utils.txtOfScenario
 
@@ -194,43 +195,16 @@ fun CenterPiece(
         }
     }
 
-    LaunchedEffect(explMode.value, stateChart.value, scenario.size) {
-        autoScenarioComment = ""
-
-        if (explMode.value != ExplorerMode.AUTO) {
-            return@LaunchedEffect
-        }
-        if (stateChart.value != StateExperiments.RECORDING) {
-            return@LaunchedEffect
-        }
-        if (scenario.isEmpty()) {
-            return@LaunchedEffect
-        }
-
-        for (stepIndex in scenario.indices) {
-            if (explMode.value != ExplorerMode.AUTO || stateChart.value != StateExperiments.RECORDING) {
-                break
-            }
-
-            autoScenarioComment = scenario[stepIndex].comment
-            var remainingMs = scenario[stepIndex].time.coerceAtLeast(0).toLong()
-            while (remainingMs > 0L) {
-                if (explMode.value != ExplorerMode.AUTO || stateChart.value != StateExperiments.RECORDING) {
-                    break
-                }
-
-                if (isOperatorPauseActive.value) {
-                    delay(50)
-                    continue
-                }
-
-                val tick = min(50L, remainingMs)
-                delay(tick)
-                remainingMs -= tick
+    LaunchedEffect(Unit) {
+        stepIndexChanges.collect { stepIndex ->
+            if (stepIndex >= 0 && stepIndex < scenario.size) {
+                autoScenarioComment = scenario[stepIndex].comment
             }
         }
+    }
 
-        if (explMode.value == ExplorerMode.AUTO && stateChart.value == StateExperiments.RECORDING) {
+    LaunchedEffect(explMode.value, stateChart.value) {
+        if (explMode.value != ExplorerMode.AUTO || stateChart.value != StateExperiments.RECORDING) {
             autoScenarioComment = ""
         }
     }
@@ -814,7 +788,7 @@ fun CenterPiece(
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         Text(
-                            text = "Commands for operator",
+                            text = "Команда Оператору",
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF111827),
