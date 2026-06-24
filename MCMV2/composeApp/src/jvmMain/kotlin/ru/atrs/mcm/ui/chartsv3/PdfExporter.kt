@@ -202,11 +202,7 @@ object PdfExporter {
         channelIndex: Int
     ): List<List<Boolean>> {
         return config.datasets.mapIndexed { datasetIndex, dataset ->
-            if (datasetIndex == 0) {
-                List(dataset.series.size) { idx -> idx == channelIndex }
-            } else {
-                effectiveVisibilityForDataset(config, datasetIndex, dataset)
-            }
+            List(dataset.series.size) { idx -> idx == channelIndex }
         }
     }
 
