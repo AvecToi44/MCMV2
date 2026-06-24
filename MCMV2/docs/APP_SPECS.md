@@ -52,6 +52,28 @@ Pause runtime rule:
 
 - when operator pause is active (`0x12` received), app suspends chart point recording and auto step timing until operator presses `OK` and resume `0x22` is sent.
 
+### 4.1 Scenario Comment Tracking (`autoScenarioComment`)
+
+> **Important:** This is **app-only timing**, not hardware-synchronized.
+
+`autoScenarioComment` is a local Compose state in `CenterPart.kt:111`. It displays the current step's comment text during AUTO-mode recording.
+
+**Mechanism (absolute wall-clock time):**
+
+1. On `STATE_EXPERIMENT == RECORDING` in `ExplorerMode.AUTO`, a `LaunchedEffect` records `startTime = System.currentTimeMillis()`.
+2. A polling loop (every 100ms) computes `elapsed = now - startTime - totalPauseDuration`.
+3. The current step is found by scanning accumulated step times from the scenario list.
+4. `autoScenarioComment` is set to the matching step's `comment`.
+
+**Operator pause handling:**
+- When `isOperatorPauseActive == true`, the loop accumulates pause time into `totalPauseDuration` without advancing the elapsed counter.
+- On resume, the pause-adjusted elapsed calculation continues from where it left off.
+
+**Limitation without hardware feedback:**
+- After an operator pause resume, the hardware advances `stepscounter` immediately, but the app waits for the pause step's timer to expire before showing the next step's comment. This creates a brief mismatch (~duration of the paused step).
+
+**See also:** `hardware/.ino` → `stepscounter` (firmware's actual step index, not reported to app).
+
 ## 5) Scenario Parsing (`ParseScenario.kt`)
 
 - fixed `NUMBER_OF_GAUGES = 12`

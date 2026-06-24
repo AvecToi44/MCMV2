@@ -44,7 +44,6 @@ import ru.atrs.mcm.enums.ExplorerMode
 import ru.atrs.mcm.enums.StateParseBytes
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-import kotlin.math.min
 import ru.atrs.mcm.enums.StateExperiments
 import ru.atrs.mcm.launchPlay
 import ru.atrs.mcm.serial_port.RouterCommunication
@@ -207,27 +206,49 @@ fun CenterPiece(
             return@LaunchedEffect
         }
 
-        for (stepIndex in scenario.indices) {
+        val startTime = System.currentTimeMillis()
+        var totalPauseDuration = 0L
+        var pauseStartTime = 0L
+        val totalTime = scenario.sumOf { it.time.coerceAtLeast(0).toLong() }
+
+        while (true) {
             if (explMode.value != ExplorerMode.AUTO || stateChart.value != StateExperiments.RECORDING) {
                 break
             }
 
-            autoScenarioComment = scenario[stepIndex].comment
-            var remainingMs = scenario[stepIndex].time.coerceAtLeast(0).toLong()
-            while (remainingMs > 0L) {
-                if (explMode.value != ExplorerMode.AUTO || stateChart.value != StateExperiments.RECORDING) {
+            if (isOperatorPauseActive.value) {
+                if (pauseStartTime == 0L) {
+                    pauseStartTime = System.currentTimeMillis()
+                }
+                delay(100)
+                continue
+            }
+
+            if (pauseStartTime != 0L) {
+                totalPauseDuration += System.currentTimeMillis() - pauseStartTime
+                pauseStartTime = 0L
+            }
+
+            val elapsed = System.currentTimeMillis() - startTime - totalPauseDuration
+
+            if (elapsed >= totalTime) {
+                autoScenarioComment = ""
+                break
+            }
+
+            var accumulated = 0L
+            var stepIdx = 0
+            for (i in scenario.indices) {
+                val t = scenario[i].time.coerceAtLeast(0).toLong()
+                if (elapsed < accumulated + t) {
+                    stepIdx = i
                     break
                 }
-
-                if (isOperatorPauseActive.value) {
-                    delay(50)
-                    continue
-                }
-
-                val tick = min(50L, remainingMs)
-                delay(tick)
-                remainingMs -= tick
+                accumulated += t
             }
+
+            autoScenarioComment = scenario[stepIdx].comment
+            delay(100)
         }
 
         if (explMode.value == ExplorerMode.AUTO && stateChart.value == StateExperiments.RECORDING) {

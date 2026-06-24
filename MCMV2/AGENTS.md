@@ -64,6 +64,37 @@ var indexOfScenario = mutableStateOf(0)
 var txtOfScenario = mutableStateOf("")
 ```
 
+**Local UI state (not global):**
+- `autoScenarioComment` — `CenterPart.kt:111`, local `remember { mutableStateOf("") }`
+
+### Scenario Comment (`autoScenarioComment`) — App-Only Timing
+
+In AUTO mode during RECORDING, `autoScenarioComment` shows the current step's comment
+using **absolute wall-clock time** (`System.currentTimeMillis()`), not hardware feedback.
+
+**Key logic** (`CenterPart.kt`, `LaunchedEffect` triggered by `explMode/stateChart/scenario.size`):
+
+```
+startTime = System.currentTimeMillis()
+totalPauseDuration = 0
+
+loop every 100ms:
+  if operatorPause:
+    accumulate pause duration, skip step scan
+    
+  elapsed = now - startTime - totalPauseDuration
+  
+  scan accumulated step times → find stepIdx
+  autoScenarioComment = scenario[stepIdx].comment
+  
+  if elapsed >= totalScenarioTime → break (clear comment)
+```
+
+**Known limitation:** After an operator pause resume, the hardware advances its
+`stepscounter` immediately, but the app waits for the pause step's timer to
+elapse before showing the next comment. This mismatch is bounded by the pause
+step's original duration.
+
 ### Data Flows (Kotlin Coroutines)
 ```kotlin
 var dataChunkRAW = MutableSharedFlow<ByteArray>(...)        // Raw serial bytes
