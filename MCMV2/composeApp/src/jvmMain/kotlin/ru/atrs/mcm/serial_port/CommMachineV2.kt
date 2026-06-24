@@ -266,7 +266,6 @@ object CommMachineV2: COMProtocol {
             withFlush = false,
             delay = 0L,
         )
-        ParseBytes.handleResumeAfterPause()
     }
 
     // making solenoids zero

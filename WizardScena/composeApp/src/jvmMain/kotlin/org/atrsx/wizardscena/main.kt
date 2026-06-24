@@ -10,8 +10,6 @@ fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
         title = appName,
-//        undecorated = true,
-//        alwaysOnTop = true,
         icon = painterResource("iconapp.png"),
     ) {
         AppRoot()

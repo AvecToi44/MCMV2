@@ -41,15 +41,8 @@ import ru.atrs.mcm.utils.operatorPauseDialogRequests
 import ru.atrs.mcm.utils.scenario
 import ru.atrs.mcm.utils.isSerialLogFullMode
 import ru.atrs.mcm.utils.toHexString
-import ru.atrs.mcm.utils.stepIndexChanges
-import ru.atrs.mcm.parsing_excel.models.ScenarioStep
 
 private val DEBUG_PARSING = false
-
-private var experimentStartTime: Long = 0L
-private var pauseStartTime: Long = 0L
-private var totalPausedDuration: Long = 0L
-private var lastEmittedStepIndex: Int = -1
 
 private const val FRAME_SIZE = 29
 private const val PAYLOAD_SIZE = 24
@@ -168,9 +161,6 @@ private fun handleStartExperiment(marker: String) {
     isExperimentStarts = true
     isOperatorPauseActive.value = false
     pauseMessageCursor = 0
-    experimentStartTime = System.nanoTime()
-    totalPausedDuration = 0L
-    lastEmittedStepIndex = -1
     STATE_EXPERIMENT.value = StateExperiments.RECORDING
     println("isStartExperiment $marker")
     logInfo("Start Experiment! ${counter} ${isExperimentStarts}__${incrementExperiment}")
@@ -178,7 +168,6 @@ private fun handleStartExperiment(marker: String) {
 
 private suspend fun handlePauseExperiment(marker: String) {
     isOperatorPauseActive.value = true
-    pauseStartTime = System.nanoTime()
 
     val pauseMessages = scenario
         .map { it.operatorCommand.trim() }
@@ -195,22 +184,10 @@ private suspend fun handlePauseExperiment(marker: String) {
     logInfo("Pause marker received: $marker")
 }
 
-fun handleResumeAfterPause() {
-    if (pauseStartTime > 0) {
-        val pauseDuration = System.nanoTime() - pauseStartTime
-        totalPausedDuration += pauseDuration
-        pauseStartTime = 0L
-    }
-    isOperatorPauseActive.value = false
-}
-
 private fun handleEndExperiment(marker: String) {
     println("isEndOfExperiment $marker")
     isExperimentStarts = false
     isOperatorPauseActive.value = false
-    experimentStartTime = 0L
-    totalPausedDuration = 0L
-    lastEmittedStepIndex = -1
     STATE_EXPERIMENT.value = StateExperiments.ENDING_OF_EXPERIMENT
 
     logInfo("End Experiment! ${counter} ; ${counter2}| all it == 0xFF ${isExperimentStarts}. count of packets of experiment: ${incrementExperiment}, COUNTER ${COUNTER}")
@@ -386,19 +363,6 @@ internal fun resetFramedTelemetryParserState() {
     lastSeq = null
 }
 
-private fun calculateCurrentStepIndex(elapsedMs: Long): Int {
-    var accumulatedMs = 0L
-    for (index in scenario.indices) {
-        val step = scenario[index]
-        val stepDuration = (step.time + step.gradientTime).toLong()
-        if (elapsedMs < accumulatedMs + stepDuration) {
-            return index
-        }
-        accumulatedMs += stepDuration
-    }
-    return scenario.size - 1
-}
-
 var limiterForUI = 0
 fun flowWriterMachine() {
     println("payloadWriterMachine")
@@ -490,18 +454,6 @@ fun flowWriterMachine() {
                             isRecordingExperiment = it.isExperiment,
                         )
                         incrementTime += 2L
-
-                        if (experimentStartTime > 0 && scenario.isNotEmpty()) {
-                            val elapsedMs = (System.nanoTime() - experimentStartTime - totalPausedDuration) / 1_000_000
-                            val currentStepIndex = calculateCurrentStepIndex(elapsedMs.toLong())
-                            if (currentStepIndex != lastEmittedStepIndex && currentStepIndex >= 0 && currentStepIndex < scenario.size) {
-                                lastEmittedStepIndex = currentStepIndex
-                                indexOfScenario.value = currentStepIndex
-                                CoroutineScope(Dispatchers.IO).launch {
-                                    stepIndexChanges.emit(currentStepIndex)
-                                }
-                            }
-                        }
                     } else if (STATE_EXPERIMENT.value == StateExperiments.ENDING_OF_EXPERIMENT) {
                         STATE_EXPERIMENT.value = StateExperiments.PREPARE_CHART
 
